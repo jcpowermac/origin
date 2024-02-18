@@ -2,9 +2,16 @@ package run_test
 
 import (
 	"fmt"
-	"github.com/openshift/origin/pkg/defaultmonitortests"
 	"os"
+	"runtime/pprof"
 	"strings"
+
+	"github.com/openshift/origin/pkg/defaultmonitortests"
+
+	"github.com/spf13/cobra"
+	"k8s.io/cli-runtime/pkg/genericclioptions"
+	"k8s.io/klog/v2"
+	"k8s.io/kubectl/pkg/util/templates"
 
 	"github.com/openshift/origin/pkg/clioptions/clusterdiscovery"
 	"github.com/openshift/origin/pkg/clioptions/imagesetup"
@@ -12,10 +19,6 @@ import (
 	testginkgo "github.com/openshift/origin/pkg/test/ginkgo"
 	exutil "github.com/openshift/origin/test/extended/util"
 	"github.com/openshift/origin/test/extended/util/image"
-	"github.com/spf13/cobra"
-	"k8s.io/cli-runtime/pkg/genericclioptions"
-	"k8s.io/klog/v2"
-	"k8s.io/kubectl/pkg/util/templates"
 )
 
 func NewRunTestCommand(streams genericclioptions.IOStreams) *cobra.Command {
@@ -70,7 +73,14 @@ func NewRunTestCommand(streams genericclioptions.IOStreams) *cobra.Command {
 				return err
 			}
 
-			exutil.WithCleanup(func() { err = testOpt.Run(args) })
+			exutil.WithCleanup(func() {
+				err = testOpt.Run(args)
+				os.Mkdir("pprof", os.ModeDir)
+
+				f, _ := os.Create(fmt.Sprintf("pprof/%s", args[0]))
+				defer f.Close() // error handling omitted for example
+				_ = pprof.WriteHeapProfile(f)
+			})
 			return err
 		},
 	}

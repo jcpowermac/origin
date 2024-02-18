@@ -6,8 +6,17 @@ import (
 	"math/rand"
 	"os"
 	"os/exec"
+	"runtime/pprof"
 	"syscall"
 	"time"
+
+	"github.com/sirupsen/logrus"
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
+	"k8s.io/cli-runtime/pkg/genericclioptions"
+	utilflag "k8s.io/component-base/cli/flag"
+	"k8s.io/component-base/logs"
+	"k8s.io/kubectl/pkg/util/templates"
 
 	"github.com/openshift/library-go/pkg/serviceability"
 	collectdiskcertificates "github.com/openshift/origin/pkg/cmd/openshift-tests/collect-disk-certificates"
@@ -25,13 +34,6 @@ import (
 	run_resourcewatch "github.com/openshift/origin/pkg/resourcewatch/cmd"
 	testginkgo "github.com/openshift/origin/pkg/test/ginkgo"
 	exutil "github.com/openshift/origin/test/extended/util"
-	"github.com/sirupsen/logrus"
-	"github.com/spf13/cobra"
-	"github.com/spf13/pflag"
-	"k8s.io/cli-runtime/pkg/genericclioptions"
-	utilflag "k8s.io/component-base/cli/flag"
-	"k8s.io/component-base/logs"
-	"k8s.io/kubectl/pkg/util/templates"
 )
 
 func main() {
@@ -98,7 +100,13 @@ func main() {
 
 	if err := func() error {
 		defer serviceability.Profile(os.Getenv("OPENSHIFT_PROFILE")).Stop()
-		return root.Execute()
+		err := root.Execute()
+
+		f, _ := os.Create("mem.pprof")
+		defer f.Close() // error handling omitted for example
+		_ = pprof.WriteHeapProfile(f)
+
+		return err
 	}(); err != nil {
 		if ex, ok := err.(testginkgo.ExitError); ok {
 			fmt.Fprintf(os.Stderr, "Ginkgo exit error %d: %v\n", ex.Code, err)
