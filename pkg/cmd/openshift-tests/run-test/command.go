@@ -1,6 +1,7 @@
 package run_test
 
 import (
+	"encoding/base64"
 	"fmt"
 	"os"
 	"runtime/pprof"
@@ -75,11 +76,19 @@ func NewRunTestCommand(streams genericclioptions.IOStreams) *cobra.Command {
 
 			exutil.WithCleanup(func() {
 				err = testOpt.Run(args)
-				os.Mkdir("pprof", os.ModeDir)
+				os.Mkdir("pprof", 0750)
 
-				f, _ := os.Create(fmt.Sprintf("pprof/%s", args[0]))
+				filename := base64.StdEncoding.EncodeToString([]byte(args[0]))
+
+				f, ferr := os.Create(fmt.Sprintf("pprof/%s.pprof", filename))
+				if ferr != nil {
+					klog.Warning(err)
+				}
 				defer f.Close() // error handling omitted for example
-				_ = pprof.WriteHeapProfile(f)
+				herr := pprof.WriteHeapProfile(f)
+				if herr != nil {
+					klog.Warning(err)
+				}
 			})
 			return err
 		},
